@@ -7,9 +7,16 @@ from smard_lakehouse.smard_client import SERIES
 SERIES_NAMES = list(SERIES)
 RENAMES = {"price_day_ahead": "price_eur_mwh", **{n: f"{n}_mwh" for n in SERIES_NAMES if n != "price_day_ahead"}}
 VALUE_COLS = list(RENAMES.values())
+HOUR_MS = 3_600_000
+
+
+def off_grid_rows(bronze: DataFrame) -> DataFrame:
+    """Bronze rows whose timestamp is not on a full hour."""
+    return bronze.where(F.col("ts_ms") % HOUR_MS != 0)
 
 
 def build_silver(bronze: DataFrame) -> DataFrame:
+    bronze = bronze.where(F.col("ts_ms") % HOUR_MS == 0)
     wide = bronze.groupBy("ts_ms").pivot("series_name", SERIES_NAMES).agg(F.first("value"))
     for old, new in RENAMES.items():
         wide = wide.withColumnRenamed(old, new)
