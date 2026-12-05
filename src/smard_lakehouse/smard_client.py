@@ -9,6 +9,7 @@ from requests.adapters import HTTPAdapter, Retry
 
 BASE_URL = "https://www.smard.de/app/chart_data"
 
+# name -> (filter id, region)
 SERIES = {
     "price_day_ahead": (4169, "DE-LU"),
     "load_total": (410, "DE"),
@@ -20,6 +21,11 @@ SERIES = {
     "gen_gas": (4071, "DE"),
     "gen_biomass": (4066, "DE"),
     "gen_hydro": (1226, "DE"),
+    # TSO day-ahead forecasts: published before the auction, so they are fair forecast features
+    "fc_load": (411, "DE"),
+    "fc_wind_onshore": (123, "DE"),
+    "fc_wind_offshore": (3791, "DE"),
+    "fc_solar": (125, "DE"),
 }
 
 
@@ -49,7 +55,11 @@ class SmardClient:
 
 
 def download_to_landing(client: SmardClient, landing_dir: Path, since_ms: int = 0) -> int:
-    """Save raw weekly chunks as JSON. Skips existing files, always refreshes the newest chunk."""
+    """Save raw chunks as JSON files.
+
+    Incremental: skips files already on disk, but always re-downloads the newest
+    chunk of each series, because it is still filling up.
+    """
     written = 0
     for name, (fid, region) in SERIES.items():
         out = landing_dir / name
